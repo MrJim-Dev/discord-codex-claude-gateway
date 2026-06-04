@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { config } from './config.js';
 
-export async function runCodex(prompt) {
-  return runAgent(prompt);
+export async function runCodex(prompt, options = {}) {
+  return runAgent(prompt, options);
 }
 
-export async function runAgent(prompt) {
+export async function runAgent(prompt, options = {}) {
   const tempDir = await mkdtemp(path.join(tmpdir(), 'discord-codex-'));
   const lastMessagePath = path.join(tempDir, 'last-message.txt');
   const promptPath = path.join(tempDir, 'prompt.txt');
@@ -21,6 +21,7 @@ export async function runAgent(prompt) {
     prompt,
     promptPath,
     lastMessagePath,
+    images: options.images || [],
   });
 
   try {
@@ -32,7 +33,7 @@ export async function runAgent(prompt) {
   }
 }
 
-function buildAgentCommand({ provider, prompt, promptPath, lastMessagePath }) {
+function buildAgentCommand({ provider, prompt, promptPath, lastMessagePath, images }) {
   if (config.agentArgsTemplate) {
     const usesPromptArgument = config.agentArgsTemplate.includes('{prompt}');
     const usesLastMessageFile = config.agentArgsTemplate.includes('{lastMessageFile}');
@@ -88,6 +89,10 @@ function buildAgentCommand({ provider, prompt, promptPath, lastMessagePath }) {
 
   if (config.agentModel) {
     args.push('--model', config.agentModel);
+  }
+
+  for (const image of images) {
+    args.push('--image', image);
   }
 
   args.push('-');

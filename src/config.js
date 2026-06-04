@@ -24,6 +24,36 @@ export const config = {
     process.env.RESTRICTED_MESSAGE ||
     'You are not authorized to use this bot. Please contact an administrator if you need access.',
   logRestrictedRequests: process.env.LOG_RESTRICTED_REQUESTS !== 'false',
+  progressEnabled: process.env.PROGRESS_ENABLED !== 'false',
+  progressIntervalMs: Number(process.env.PROGRESS_INTERVAL_MS || 15000),
+  progressInitialMessage: process.env.PROGRESS_INITIAL_MESSAGE || 'Working on this now.',
+  progressUpdates: csv(
+    process.env.PROGRESS_UPDATES ||
+      'Preparing the request,Running the local agent,Still working on it,Collecting the final response'
+  ),
+  reactionsEnabled: process.env.REACTIONS_ENABLED !== 'false',
+  reactionStarted: process.env.REACTION_STARTED || '👀',
+  reactionRunning: process.env.REACTION_RUNNING || '⏳',
+  reactionDone: process.env.REACTION_DONE || '✅',
+  reactionError: process.env.REACTION_ERROR || '⚠️',
+  reactionDenied: process.env.REACTION_DENIED || '🔒',
+  attachmentsEnabled: process.env.ATTACHMENTS_ENABLED !== 'false',
+  attachmentMaxBytes: Number(process.env.ATTACHMENT_MAX_BYTES || 8000000),
+  attachmentTextMaxChars: Number(process.env.ATTACHMENT_TEXT_MAX_CHARS || 12000),
+  attachmentAllowedTypes: csv(
+    process.env.ATTACHMENT_ALLOWED_TYPES ||
+      'image/png,image/jpeg,image/webp,image/gif,text/plain,text/markdown,application/json,application/log'
+  ),
+  screenshotEnabled: process.env.SCREENSHOT_ENABLED !== 'false',
+  screenshotCommand: process.env.SCREENSHOT_COMMAND || '/usr/sbin/screencapture',
+  screenshotTriggers: csv(
+    process.env.SCREENSHOT_TRIGGERS ||
+      '/screenshot,take a screenshot,screenshot my desktop,screenshot of my desktop,what is on my desktop'
+  ),
+  memoryEnabled: process.env.MEMORY_ENABLED !== 'false',
+  memoryDir: process.env.MEMORY_DIR || '.memory',
+  memoryScope: process.env.MEMORY_SCOPE || 'channel',
+  memoryMaxMessages: Number(process.env.MEMORY_MAX_MESSAGES || 30),
   agentProvider: process.env.AGENT_PROVIDER || 'codex',
   agentCommand: process.env.AGENT_COMMAND || process.env.CODEX_COMMAND || '',
   agentArgsTemplate: process.env.AGENT_ARGS_TEMPLATE || '',

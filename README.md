@@ -10,6 +10,10 @@ Local-first Discord gateway listener that watches for replies or mentions to a D
 - Runs Codex through the local Codex CLI by default.
 - Can be configured for other local CLIs such as Claude.
 - Restricts access by guild, channel, user, or role.
+- Remembers recent conversations locally.
+- Accepts safe image/text attachments.
+- Can capture a desktop screenshot through an explicit authorized trigger.
+- Posts progress updates and reacts to messages while the local agent runs.
 - Keeps secrets in `.env`, which is gitignored.
 
 ## Setup
@@ -116,6 +120,30 @@ Working directory for the local agent. Leave empty to use this project root.
 `AGENT_TIMEOUT_MS`
 
 Maximum time to wait for the local agent before returning a timeout message.
+
+`MEMORY_ENABLED`
+
+Turns local conversation memory on or off.
+
+`MEMORY_SCOPE`
+
+Memory scope. Use `channel`, `user`, or `guild`.
+
+`ATTACHMENTS_ENABLED`
+
+Allows safe image and text attachments to be downloaded into a temp folder and passed to the local agent.
+
+`SCREENSHOT_ENABLED`
+
+Allows authorized users to request a local desktop screenshot with configured trigger phrases like `/screenshot`.
+
+`PROGRESS_ENABLED`
+
+Posts and edits a progress message while the local agent is running.
+
+`REACTIONS_ENABLED`
+
+Adds configurable emoji reactions for started, running, done, error, and denied states.
 
 ## Deployment Notes
 

@@ -108,6 +108,13 @@ RESPOND_TO_DMS=true
 DISCORD_ENABLE_MESSAGE_CONTENT_INTENT=true
 RESTRICTED_MESSAGE="You are not authorized to use this bot. Please contact an administrator if you need access."
 
+PROGRESS_ENABLED=true
+REACTIONS_ENABLED=true
+ATTACHMENTS_ENABLED=true
+SCREENSHOT_ENABLED=true
+MEMORY_ENABLED=true
+MEMORY_SCOPE=channel
+
 AGENT_PROVIDER=codex
 AGENT_COMMAND=
 AGENT_WORKDIR=
@@ -149,6 +156,106 @@ Comma-separated list of Discord role IDs that are always denied.
 `RESTRICTED_MESSAGE`
 
 Message sent when someone triggers the bot but is not authorized.
+
+## Conversation Memory
+
+The gateway can remember recent conversation turns in local JSON files.
+
+```env
+MEMORY_ENABLED=true
+MEMORY_DIR=.memory
+MEMORY_SCOPE=channel
+MEMORY_MAX_MESSAGES=30
+```
+
+Memory scopes:
+
+- `channel`: one memory file per Discord channel or DM.
+- `user`: one memory file per Discord user.
+- `guild`: one memory file per guild/user pair.
+
+The memory directory is ignored by git. Do not store secrets in conversation memory unless the machine and Discord access controls are trusted.
+
+## Attachments and Images
+
+The gateway can download allowed Discord attachments into a temporary folder.
+
+```env
+ATTACHMENTS_ENABLED=true
+ATTACHMENT_MAX_BYTES=8000000
+ATTACHMENT_TEXT_MAX_CHARS=12000
+ATTACHMENT_ALLOWED_TYPES=image/png,image/jpeg,image/webp,image/gif,text/plain,text/markdown,application/json,application/log
+```
+
+Image attachments are passed to Codex with `--image`. Text-like attachments are included directly in the prompt up to `ATTACHMENT_TEXT_MAX_CHARS`.
+
+Attachment safety defaults:
+
+- Files are downloaded to a temporary folder.
+- Temporary files are deleted after the request.
+- Uploaded files are never executed.
+- File size and MIME type are restricted.
+
+Claude/custom providers receive attachment notes in the prompt. Codex additionally receives image paths through its image flag.
+
+## Desktop Screenshot Capability
+
+Authorized users can explicitly ask the gateway to capture the local desktop and pass the screenshot to the local agent.
+
+```env
+SCREENSHOT_ENABLED=true
+SCREENSHOT_COMMAND=/usr/sbin/screencapture
+SCREENSHOT_TRIGGERS=/screenshot,take a screenshot,screenshot my desktop,screenshot of my desktop,what is on my desktop
+```
+
+Example Discord prompts:
+
+```text
+/screenshot what is on my desktop?
+```
+
+```text
+take a screenshot and tell me what you see
+```
+
+Security behavior:
+
+- Screenshot capture runs only after user/role authorization succeeds.
+- The screenshot is stored in a temporary folder.
+- The temporary screenshot is deleted after the request.
+- The screenshot is passed to Codex as an image attachment.
+- This does not grant general Finder, iCloud, file browser, or desktop-control access.
+
+macOS permission note:
+
+The terminal app running the gateway may need `Screen Recording` permission.
+
+Open `System Settings > Privacy & Security > Screen & System Audio Recording`, enable the terminal app you use for `pnpm dev`, then restart that terminal app.
+
+## Progress Updates and Reactions
+
+The gateway can make Discord feel more alive while the local agent is running.
+
+```env
+PROGRESS_ENABLED=true
+PROGRESS_INTERVAL_MS=15000
+PROGRESS_INITIAL_MESSAGE="Working on this now."
+PROGRESS_UPDATES=Preparing the request,Running the local agent,Still working on it,Collecting the final response
+
+REACTIONS_ENABLED=true
+REACTION_STARTED=👀
+REACTION_RUNNING=⏳
+REACTION_DONE=✅
+REACTION_ERROR=⚠️
+REACTION_DENIED=🔒
+```
+
+Progress behavior:
+
+- Replies immediately with a status message.
+- Edits that message as the request moves through stages.
+- Keeps Discord typing indicators active at the beginning.
+- Adds reactions for started, running, done, error, and denied states.
 
 `RESPOND_TO_REPLIES`
 

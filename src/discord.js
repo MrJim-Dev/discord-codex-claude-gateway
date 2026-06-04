@@ -5,8 +5,11 @@ import {
   GatewayIntentBits,
   Partials,
 } from 'discord.js';
+import { collectAttachments } from './attachments.js';
 import { config } from './config.js';
 import { runAgent } from './codex.js';
+import { appendMemory, renderMemory } from './memory.js';
+import { captureScreenshot, shouldCaptureScreenshot } from './screenshot.js';
 
 const activeConversations = new Set();
 
@@ -28,6 +31,7 @@ export function createDiscordClient() {
   client.on('messageCreate', async (message) => {
     await handleMessage(client, message).catch(async (error) => {
       console.error('Message handling failed:', error);
+      await safeReact(message, config.reactionError);
       await safeReply(message, 'The local agent hit an error while handling that request.');
     });
   });
@@ -64,13 +68,47 @@ async function handleMessage(client, message) {
   }
 
   activeConversations.add(lockKey);
+  let progress = null;
+  let attachments = null;
+  let screenshot = null;
 
   try {
+    await safeReact(message, config.reactionStarted);
     await message.channel.sendTyping().catch(() => {});
-    const prompt = await buildPrompt(client, message, trigger);
-    const response = await runAgent(prompt);
+    progress = await startProgress(message);
+    const userText = cleanBotMention(client, message.content || '').trim();
+    attachments = await collectAttachments(message);
+    if (shouldCaptureScreenshot(userText)) {
+      await progress?.update('Capturing a desktop screenshot');
+      screenshot = await captureScreenshot();
+    }
+    await progress?.update('Loading conversation memory');
+    const requestAssets = mergeRequestAssets(attachments, screenshot);
+    const prompt = await buildPrompt(client, message, trigger, requestAssets, userText);
+    await progress?.update('Running the local agent');
+    await safeReact(message, config.reactionRunning);
+    const response = await runAgent(prompt, { images: requestAssets.imagePaths });
+
+    await appendMemory(message, [
+      {
+        role: 'user',
+        name: message.member?.displayName || message.author.globalName || message.author.username,
+        content: userText || '[no text content]',
+      },
+      {
+        role: 'assistant',
+        name: client.user.username,
+        content: response,
+      },
+    ]);
+
+    await progress?.finish('Done. Sending the response now.');
+    await safeReact(message, config.reactionDone);
     await replyInChunks(message, response);
   } finally {
+    await attachments?.cleanup?.();
+    await screenshot?.cleanup?.();
+    await progress?.stop?.();
     activeConversations.delete(lockKey);
   }
 }
@@ -119,12 +157,30 @@ function getAuthorRoleIds(message) {
   return [...message.member.roles.cache.keys()];
 }
 
+function mergeRequestAssets(attachments, screenshot) {
+  const imagePaths = [
+    ...(attachments?.imagePaths || []),
+    ...(screenshot?.imagePaths || []),
+  ];
+
+  const sections = [
+    attachments?.promptSection || '',
+    screenshot?.promptSection || '',
+  ].filter(Boolean);
+
+  return {
+    imagePaths,
+    promptSection: sections.join('\n\n'),
+  };
+}
+
 async function denyRequest(message, reason) {
   if (config.logRestrictedRequests) {
     const author = `${message.author.username} (${message.author.id})`;
     console.warn(`Restricted Discord bot request denied: ${reason}; author=${author}; channel=${message.channelId}; guild=${message.guildId || 'DM'}`);
   }
 
+  await safeReact(message, config.reactionDenied);
   await safeReply(message, config.restrictedMessage);
 }
 
@@ -156,9 +212,9 @@ async function getTrigger(client, message) {
   return { shouldRespond: false };
 }
 
-async function buildPrompt(client, message, trigger) {
+async function buildPrompt(client, message, trigger, attachments, userText) {
   const recentMessages = await fetchRecentMessages(message);
-  const userText = cleanBotMention(client, message.content || '').trim();
+  const memory = await renderMemory(message);
 
   return [
     config.botSystemPrompt,
@@ -172,6 +228,15 @@ async function buildPrompt(client, message, trigger) {
     '',
     'Recent channel context:',
     recentMessages,
+    '',
+    'Conversation memory:',
+    memory,
+    '',
+    attachments?.promptSection ? 'Attachments:' : '',
+    attachments?.promptSection || '',
+    attachments?.imagePaths?.length
+      ? `Attached images passed to the local agent: ${attachments.imagePaths.length}`
+      : '',
     '',
     'User request:',
     userText || message.content || '[no text content]',
@@ -212,6 +277,56 @@ async function safeReply(message, content) {
   await message.reply({ content, allowedMentions: { repliedUser: false } }).catch(() => {});
 }
 
+async function safeReact(message, emoji) {
+  if (!config.reactionsEnabled || !emoji) {
+    return;
+  }
+
+  await message.react(emoji).catch(() => {});
+}
+
+async function startProgress(message) {
+  if (!config.progressEnabled) {
+    return null;
+  }
+
+  const updates = config.progressUpdates.length ? config.progressUpdates : ['Working'];
+  let index = 0;
+  let stopped = false;
+  const progressMessage = await message.reply({
+    content: `${config.progressInitialMessage}\nStatus: ${updates[index]}`,
+    allowedMentions: { repliedUser: false },
+  }).catch(() => null);
+
+  if (!progressMessage) {
+    return null;
+  }
+
+  const timer = setInterval(() => {
+    if (stopped) {
+      return;
+    }
+
+    index = Math.min(index + 1, updates.length - 1);
+    progressMessage.edit(`${config.progressInitialMessage}\nStatus: ${updates[index]}`).catch(() => {});
+  }, config.progressIntervalMs);
+
+  return {
+    async update(status) {
+      await progressMessage.edit(`${config.progressInitialMessage}\nStatus: ${status}`).catch(() => {});
+    },
+    async finish(status) {
+      stopped = true;
+      clearInterval(timer);
+      await progressMessage.edit(status).catch(() => {});
+    },
+    async stop() {
+      stopped = true;
+      clearInterval(timer);
+    },
+  };
+}
+
 async function replyInChunks(message, content) {
   const chunks = chunkText(content, 1900);
 
@@ -239,5 +354,5 @@ function chunkText(text, maxLength) {
     chunks.push(rest);
   }
 
-  return chunks.length ? chunks : ['Codex returned an empty response.'];
+  return chunks.length ? chunks : ['The local agent returned an empty response.'];
 }
