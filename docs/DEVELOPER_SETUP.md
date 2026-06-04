@@ -205,7 +205,7 @@ Authorized users can explicitly ask the gateway to capture the local desktop and
 ```env
 SCREENSHOT_ENABLED=true
 SCREENSHOT_COMMAND=/usr/sbin/screencapture
-SCREENSHOT_TRIGGERS=/screenshot,take a screenshot,screenshot my desktop,screenshot of my desktop,what is on my desktop
+SCREENSHOT_TRIGGERS=/screenshot,screenshot,screeshot,screen shot,take a screenshot,send a screenshot,screenshot my desktop,screenshot of my desktop,what is on my desktop,what you can see on my desktop,what you can see in the desktop
 ```
 
 Example Discord prompts:
@@ -222,6 +222,7 @@ Security behavior:
 
 - Screenshot capture runs only after user/role authorization succeeds.
 - The screenshot is stored in a temporary folder.
+- The screenshot is attached back to the first Discord response.
 - The temporary screenshot is deleted after the request.
 - The screenshot is passed to Codex as an image attachment.
 - This does not grant general Finder, iCloud, file browser, or desktop-control access.

@@ -1,4 +1,5 @@
 import {
+  AttachmentBuilder,
   ChannelType,
   Client,
   Events,
@@ -104,7 +105,7 @@ async function handleMessage(client, message) {
 
     await progress?.finish('Done. Sending the response now.');
     await safeReact(message, config.reactionDone);
-    await replyInChunks(message, response);
+    await replyInChunks(message, response, screenshotToFiles(screenshot));
   } finally {
     await attachments?.cleanup?.();
     await screenshot?.cleanup?.();
@@ -172,6 +173,16 @@ function mergeRequestAssets(attachments, screenshot) {
     imagePaths,
     promptSection: sections.join('\n\n'),
   };
+}
+
+function screenshotToFiles(screenshot) {
+  if (!screenshot?.imagePaths?.length) {
+    return [];
+  }
+
+  return screenshot.imagePaths.map((filePath, index) => new AttachmentBuilder(filePath, {
+    name: index === 0 ? 'desktop-screenshot.png' : `desktop-screenshot-${index + 1}.png`,
+  }));
 }
 
 async function denyRequest(message, reason) {
@@ -327,12 +338,12 @@ async function startProgress(message) {
   };
 }
 
-async function replyInChunks(message, content) {
+async function replyInChunks(message, content, files = []) {
   const chunks = chunkText(content, 1900);
 
   for (const [index, chunk] of chunks.entries()) {
     if (index === 0) {
-      await message.reply({ content: chunk, allowedMentions: { repliedUser: false } });
+      await message.reply({ content: chunk, files, allowedMentions: { repliedUser: false } });
     } else {
       await message.channel.send(chunk);
     }

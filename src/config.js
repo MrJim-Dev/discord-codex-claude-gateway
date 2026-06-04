@@ -48,7 +48,7 @@ export const config = {
   screenshotCommand: process.env.SCREENSHOT_COMMAND || '/usr/sbin/screencapture',
   screenshotTriggers: csv(
     process.env.SCREENSHOT_TRIGGERS ||
-      '/screenshot,take a screenshot,screenshot my desktop,screenshot of my desktop,what is on my desktop'
+      '/screenshot,screenshot,screeshot,screen shot,take a screenshot,send a screenshot,screenshot my desktop,screenshot of my desktop,what is on my desktop,what you can see on my desktop,what you can see in the desktop'
   ),
   memoryEnabled: process.env.MEMORY_ENABLED !== 'false',
   memoryDir: process.env.MEMORY_DIR || '.memory',
