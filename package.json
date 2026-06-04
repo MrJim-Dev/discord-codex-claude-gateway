@@ -1,0 +1,19 @@
+{
+  "name": "discord-codex-claude-gateway",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Reusable Discord gateway listener that replies to bot mentions/replies through Codex, Claude, or custom local agent CLIs.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
