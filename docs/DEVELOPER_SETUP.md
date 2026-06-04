@@ -403,6 +403,34 @@ claude --version
 
 Then confirm the machine running the bot has the selected agent installed and authenticated.
 
+### `spawn codex ENOENT` or `spawn claude ENOENT`
+
+The gateway could not find the local CLI command from the Node process.
+
+Fix it by setting an absolute command path:
+
+```bash
+command -v codex
+```
+
+Then put the result in `.env`:
+
+```env
+AGENT_COMMAND=/absolute/path/to/codex
+```
+
+For Claude:
+
+```bash
+command -v claude
+```
+
+```env
+AGENT_COMMAND=/absolute/path/to/claude
+```
+
+The gateway also attempts to resolve commands through your shell path automatically, but an absolute path is the most reliable option for hosted or background processes.
+
 ### Responses time out
 
 Increase:

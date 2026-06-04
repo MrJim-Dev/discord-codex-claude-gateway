@@ -100,9 +100,11 @@ function buildAgentCommand({ provider, prompt, promptPath, lastMessagePath }) {
   };
 }
 
-function runProcess(command, args, stdin, timeoutMs) {
+async function runProcess(command, args, stdin, timeoutMs) {
+  const resolvedCommand = await resolveCommand(command);
+
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
+    const child = spawn(resolvedCommand, args, {
       cwd: config.agentWorkdir,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -118,7 +120,7 @@ function runProcess(command, args, stdin, timeoutMs) {
 
       finished = true;
       child.kill('SIGTERM');
-      reject(new Error(`Codex timed out after ${timeoutMs}ms.`));
+      reject(new Error(`Local agent timed out after ${timeoutMs}ms.`));
     }, timeoutMs);
 
     child.stdout.on('data', (chunk) => {
@@ -136,6 +138,11 @@ function runProcess(command, args, stdin, timeoutMs) {
 
       finished = true;
       clearTimeout(timer);
+      if (error.code === 'ENOENT') {
+        reject(new Error(`Local agent command was not found: ${command}. Set AGENT_COMMAND to an absolute path or make sure it is available in your shell PATH.`));
+        return;
+      }
+
       reject(error);
     });
 
@@ -152,10 +159,50 @@ function runProcess(command, args, stdin, timeoutMs) {
         return;
       }
 
-      reject(new Error(`Codex exited with code ${code}.\n${stderr || stdout}`.trim()));
+      reject(new Error(`Local agent exited with code ${code}.\n${stderr || stdout}`.trim()));
     });
 
     child.stdin.end(stdin);
+  });
+}
+
+async function resolveCommand(command) {
+  if (!command || command.includes('/')) {
+    return command;
+  }
+
+  const resolved = await runShellPathLookup(command).catch(() => '');
+  return resolved || command;
+}
+
+function runShellPathLookup(command) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('/bin/zsh', ['-lc', `command -v ${shellQuote(command)}`], {
+      cwd: config.agentWorkdir,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+
+    child.on('error', reject);
+
+    child.on('close', (code) => {
+      if (code === 0 && stdout.trim()) {
+        resolve(stdout.trim().split('\n')[0]);
+        return;
+      }
+
+      reject(new Error(stderr || `Unable to resolve ${command}`));
+    });
   });
 }
 
